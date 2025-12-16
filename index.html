@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Animal Word Search - Mobile Ready</title>
+
+<style>
+:root {
+  --bg-color: #1e1e2f;
+  --text-color: #f0f0f0;
+  --cell-bg: #2e2e3e;
+  --cell-border: #555;
+  --cell-selected: #ffcc00;
+  --cell-found: #00ff99;
+  --word-bg: #444;
+  --word-found-bg: #00ff99;
+  --word-text-color: #f0f0f0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  margin: 0;
+  padding: 12px;
+  user-select: none;
+  transition: background 0.3s, color 0.3s;
+}
+
+/* Title */
+h1 {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+/* Button */
+#toggleTheme {
+  margin: 0 auto 10px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: none;
+  font-weight: bold;
+  display: block;
+}
+
+/* WORD LIST — TOP */
+#words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+#words span {
+  padding: 4px 8px;
+  background: var(--word-bg);
+  color: var(--word-text-color);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+#words span.found {
+  background: var(--word-found-bg);
+  text-decoration: line-through;
+}
+
+/* GRID */
+#wordSearch {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  gap: 4px;
+  max-width: 100%;
+}
+
+/* CELLS */
+.cell {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--cell-bg);
+  border: 1px solid var(--cell-border);
+  font-weight: bold;
+  font-size: clamp(12px, 3vw, 18px);
+  cursor: pointer;
+  color: var(--text-color);
+  transition: background 0.2s;
+}
+
+.cell.selected { background: var(--cell-selected); }
+.cell.found { background: var(--cell-found); }
+
+/* Desktop enhancement */
+@media (min-width: 768px) {
+  #wordSearch {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  #words span {
+    font-size: 14px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<h1>Animal Word Search</h1>
+<button id="toggleTheme">Toggle Theme</button>
+
+<!-- WORDS ON TOP -->
+<div id="words"></div>
+
+<!-- GRID BELOW -->
+<div id="wordSearch"></div>
+
+<script>
+const words = [
+  "LION","TIGER","ELEPHANT","MONKEY","ZEBRA","GIRAFFE",
+  "PANDA","KANGAROO","BEAR","WOLF","FOX","RABBIT","SNAKE",
+  "HORSE","COW","DOG","CAT","DEER","OTTER","HIPPO"
+];
+
+const gridSize = 15;
+const grid = Array.from({length:gridSize},()=>Array(gridSize).fill(''));
+const wordSearch=document.getElementById("wordSearch");
+const wordsDiv=document.getElementById("words");
+
+const directions=[[0,1],[1,0],[0,-1],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]];
+
+function placeWord(word){
+  let placed=false;
+  while(!placed){
+    const dir=directions[Math.floor(Math.random()*directions.length)];
+    const row=Math.floor(Math.random()*gridSize);
+    const col=Math.floor(Math.random()*gridSize);
+    let fits=true;
+    for(let i=0;i<word.length;i++){
+      const r=row+i*dir[0];
+      const c=col+i*dir[1];
+      if(r<0||r>=gridSize||c<0||c>=gridSize||(grid[r][c] && grid[r][c]!==word[i])){
+        fits=false; break;
+      }
+    }
+    if(fits){
+      for(let i=0;i<word.length;i++){
+        const r=row+i*dir[0];
+        const c=col+i*dir[1];
+        grid[r][c]=word[i];
+      }
+      placed=true;
+    }
+  }
+}
+
+words.forEach(placeWord);
+
+for(let i=0;i<gridSize;i++){
+  for(let j=0;j<gridSize;j++){
+    if(!grid[i][j]) grid[i][j]=String.fromCharCode(65+Math.floor(Math.random()*26));
+  }
+}
+
+for(let i=0;i<gridSize;i++){
+  for(let j=0;j<gridSize;j++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.dataset.row=i;
+    cell.dataset.col=j;
+    cell.textContent=grid[i][j];
+    wordSearch.appendChild(cell);
+  }
+}
+
+words.forEach(word=>{
+  const span=document.createElement('span');
+  span.textContent=word;
+  wordsDiv.appendChild(span);
+});
+
+let isDragging=false;
+let selectedCells=[];
+
+function selectCell(cell){
+  if(!selectedCells.includes(cell)){
+    cell.classList.add('selected');
+    selectedCells.push(cell);
+  }
+}
+
+wordSearch.addEventListener('mousedown', e=>{
+  if(e.target.classList.contains('cell')){
+    isDragging=true;
+    selectCell(e.target);
+  }
+});
+wordSearch.addEventListener('mouseover', e=>{
+  if(isDragging && e.target.classList.contains('cell')) selectCell(e.target);
+});
+document.addEventListener('mouseup', ()=>{
+  isDragging=false;
+  checkWord();
+  selectedCells.forEach(c=>c.classList.remove('selected'));
+  selectedCells=[];
+});
+
+wordSearch.addEventListener('touchstart', e=>{
+  const t=e.touches[0];
+  const target=document.elementFromPoint(t.clientX,t.clientY);
+  if(target && target.classList.contains('cell')){
+    isDragging=true;
+    selectCell(target);
+  }
+  e.preventDefault();
+});
+wordSearch.addEventListener('touchmove', e=>{
+  const t=e.touches[0];
+  const target=document.elementFromPoint(t.clientX,t.clientY);
+  if(isDragging && target && target.classList.contains('cell')){
+    selectCell(target);
+  }
+  e.preventDefault();
+});
+wordSearch.addEventListener('touchend', ()=>{
+  isDragging=false;
+  checkWord();
+  selectedCells.forEach(c=>c.classList.remove('selected'));
+  selectedCells=[];
+});
+
+function checkWord(){
+  const letters=selectedCells.map(c=>c.textContent).join('');
+  const rev=letters.split('').reverse().join('');
+  words.forEach((word,idx)=>{
+    if(letters===word || rev===word){
+      selectedCells.forEach(c=>c.classList.add('found'));
+      wordsDiv.children[idx].classList.add('found');
+    }
+  });
+}
+
+const toggleBtn=document.getElementById('toggleTheme');
+toggleBtn.addEventListener('click', ()=>{
+  document.body.classList.toggle('light-theme');
+  if(document.body.classList.contains('light-theme')){
+    document.documentElement.style.setProperty('--bg-color','#fdf6e3');
+    document.documentElement.style.setProperty('--text-color','#1e1e2f');
+    document.documentElement.style.setProperty('--cell-bg','#fff');
+    document.documentElement.style.setProperty('--cell-border','#aaa');
+    document.documentElement.style.setProperty('--cell-selected','#ff9900');
+    document.documentElement.style.setProperty('--cell-found','#00cc66');
+    document.documentElement.style.setProperty('--word-bg','#ddd');
+    document.documentElement.style.setProperty('--word-found-bg','#00cc66');
+    document.documentElement.style.setProperty('--word-text-color','#1e1e2f');
+  } else {
+    document.documentElement.style.setProperty('--bg-color','#1e1e2f');
+    document.documentElement.style.setProperty('--text-color','#f0f0f0');
+    document.documentElement.style.setProperty('--cell-bg','#2e2e3e');
+    document.documentElement.style.setProperty('--cell-border','#555');
+    document.documentElement.style.setProperty('--cell-selected','#ffcc00');
+    document.documentElement.style.setProperty('--cell-found','#00ff99');
+    document.documentElement.style.setProperty('--word-bg','#444');
+    document.documentElement.style.setProperty('--word-found-bg','#00ff99');
+    document.documentElement.style.setProperty('--word-text-color','#f0f0f0');
+  }
+});
+</script>
+
+</body>
+</html>
